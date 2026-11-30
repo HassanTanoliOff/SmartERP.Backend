@@ -20,3 +20,9 @@ Record key technical and workflow decisions here so future sessions understand *
 ## 4. AI Memory via Markdown Files (No Memory MCP)
 - **Decision**: Store context in `docs/ai/` (`PROJECT_CONTEXT.md`, `decisions.md`, `tooling.md`, `sessions/<date>.md`) instead of building a custom memory MCP server.
 - **Why**: Works across all AI agents (`agy`, OpenCode, Kilo, Codex, Rider ACP) with zero infrastructure overhead, stays version-controlled, and is easy to read/condense (or open in Obsidian).
+
+## 2026-11-30 — JWT Bearer auth registration
+- **What**: Registered JWT Bearer authentication in src/SmartERP.API/Program.cs (AddAuthentication/AddJwtBearer with issuer/audience/lifetime/signing-key validation, zero clock skew) and added UseAuthentication() before UseAuthorization().
+- **Where**: Presentation composition root (Program.cs); middleware order matters.
+- **Why**: Establishes the auth pipeline foundation so protected endpoints can enforce JWTs; fail-fast on missing Jwt:Key; token issuance logic will live behind an Application ITokenService implemented in Infra (clean architecture).
+
