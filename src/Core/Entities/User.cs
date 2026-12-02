@@ -14,4 +14,5 @@ public class User
     public DateTime? LockoutEndDate { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public List<RefreshToken> RefreshTokens { get; set; } = [];
 }

@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# AI session memory (local-only, not shared)
+docs/ai/
+
 # User-specific files
 *.rsuser
 *.suo

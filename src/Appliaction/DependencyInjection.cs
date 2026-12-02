@@ -1,6 +1,8 @@
+using System.Reflection;
+using Application.Interfaces;
+using Application.Services;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
-using System.Reflection;
 
 namespace Application;
 
@@ -12,6 +14,7 @@ public static class DependencyInjection
 
         // Later, when you have services:
         // services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         services.AddValidatorsFromAssembly(assembly);
         // services.AddAutoMapper(assembly); // when profiles exist
