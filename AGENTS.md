@@ -48,17 +48,25 @@ All projects use `<TargetFramework>net10.0</TargetFramework>`, `<Nullable>enable
 When starting a task, note what is already built versus what is still scaffolded:
 
 - **Implemented**:
-  - All 19 domain entities (`src/Core/Entities/`) and 9 enums (`src/Core/Enums/`).
-  - `AppDbContext` (`src/Infra/DBContext/AppDbContext.cs`) with `DbSet<T>` for all 19 entities.
-  - All 19 Fluent API entity configurations (`src/Infra/EntitiesConfigurations/`).
+  - All 20 domain entities (`src/Core/Entities/`, incl. `RefreshToken`) and 9 enums (`src/Core/Enums/`).
+  - `AppDbContext` (`src/Infra/DBContext/AppDbContext.cs`) with `DbSet<T>` for all 20 entities.
+  - All 20 Fluent API entity configurations (`src/Infra/EntitiesConfigurations/`).
+  - EF Core migrations: `InitialCreate` (2026-11-30, all entity tables) and `AddRefreshToken` (2026-12-02, `RefreshTokens` table) in `src/Infra/Migrations/`.
   - OpenAPI + Swagger UI setup in `src/SmartERP.API/Program.cs` (enabled in Development).
-  - `BaseController` and stub controllers (`HealthCheckController`, `AuthController`, `UserController`, `CustomerController`).
+  - `BaseController`; stub controllers (`HealthCheckController`, `UserController`, `CustomerController`); **fully implemented `AuthController`** with `POST /api/v1/auth/login`, `/refresh`, `/register` (register returns 400 "not implemented yet").
+  - JWT Bearer authentication fully wired in `Program.cs`: `AddAuthentication`, `AddJwtBearer`, `AddAuthorization`, `UseAuthentication`, `UseAuthorization`, `UseGlobalExceptionHandler`.
+  - Application DTOs (`LoginRequest`, `RefreshRequest`, `RegistrationRequest`, `TokenResponse`), interfaces (`IUserRepository`, `IRefreshTokenRepository`, `IAuthService`, `IPasswordHasher`, `ITokenGenerator`), `AuthService` (`LoginAsync` with 5-failed-login / 15-min lockout; `RefreshAsync`), `UserRepository`, `RefreshTokenRepository`, `PasswordHasherService`, `JwtTokenGenerator`.
+  - FluentValidation validators for all 3 auth DTOs (`LoginRequestValidator`, `RefreshRequestValidator`, `RegistrationRequestValidator`) wired via `AddValidatorsFromAssembly`.
+  - `DbSeeder.SeedAdminAsync` runs on startup to create the SuperAdmin user.
+  - `DependencyInjection.AddApplication()` registers `IAuthService` → `AuthService`; `AddAutoMapper` commented out pending profiles.
 - **Not Yet Implemented / Scaffolded**:
-  - Application services, interfaces, DTOs, AutoMapper profiles, and FluentValidation validators (`AddValidatorsFromAssembly` is wired; `AddAutoMapper` is commented out in `src/Appliaction/DependencyInjection.cs`).
-  - Repository interfaces and implementations.
-  - JWT Bearer authentication registration/middleware (`JwtBearer` package is installed, `app.UseAuthorization()` is in `Program.cs`, but `AddAuthentication()` / `UseAuthentication()` are not configured yet).
-  - EF Core migrations (no `Migrations/` folder yet).
-  - Automated test projects.
+  - Registration flow: `AuthController.Register` returns 400; no `RegisterAsync` in `AuthService` yet.
+  - Audit logging service: `AuditLog` entity + table exist, but no service writes to it.
+  - AutoMapper profiles (`AddAutoMapper` commented out in `AddApplication()`).
+  - Module implementation: all other modules are stubs only — `UserController`, `CustomerController` empty; no repositories/services/DTOs/validators/mappers/controllers for Inventory, Procurement, Sales & Finance, HR, Reports.
+  - Automated test projects (zero `*.Tests.csproj`).
+  - RFC 7807 `ProblemDetails` in exception handling.
+  - Pagination/sorting/filtering wired into list endpoints (helper exists, not used).
   - Placeholder `Class1.cs` files still exist in `Core`, `Appliaction`, and `Infra`.
 
 ---
@@ -149,6 +157,8 @@ dotnet ef database update --project src/Infra/Infra.csproj --startup-project src
 - **Learning-focused & junior-friendly code**: Write straightforward, readable C# code rather than over-clever abstractions. Briefly explain *why* an approach was chosen and *what would be bad practice*.
 - **Setup/troubleshooting steps**: Go one step at a time and wait for user confirmation before moving to the next step.
 - **Secrets & privacy**: Never put secrets (connection strings, passwords, API keys, JWT secrets) in notes, markdown files, or prompts—free models may log prompts.
+- **Permission required for changes**: Never create, update, or delete any code, files, settings, packages, or perform git operations (add, commit, push) without explicit user permission. Always ask first.
+- **Change logging**: Log every change, update, and addition with location (file:line), details, and reason for the operation. All AI agents must follow this.
 
 ---
 

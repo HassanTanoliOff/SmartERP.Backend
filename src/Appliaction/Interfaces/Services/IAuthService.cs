@@ -4,6 +4,6 @@ namespace Application.Interfaces;
 
 public interface IAuthService
 {
-    Task<TokenResponse?> RefreshAsync(string token);
-    Task<TokenResponse> LoginAsync(string email, string password);
+    Task<TokenResponse?> RefreshAsync(RefreshRequest request);
+    Task<TokenResponse> LoginAsync(LoginRequest request);
 }
