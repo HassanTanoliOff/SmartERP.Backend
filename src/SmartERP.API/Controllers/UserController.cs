@@ -2,4 +2,10 @@
 
 namespace SmartERP.API.Controllers;
 
-public class UserController : BaseController { }
+public class UserController : BaseController
+{
+    public UserController() { }
+
+    [HttpPost("create")]
+    public async Task CreateUser() { }
+}

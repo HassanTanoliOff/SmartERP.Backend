@@ -2,7 +2,6 @@
 using Core.Entities;
 using Core.Enums;
 using Infra.DBContext;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -12,7 +11,7 @@ public static class DbSeeder
 {
     public static async Task SeedAdminAsync(
         AppDbContext dbContext,
-        IPasswordHasher<User> hasher,
+        IPasswordHasher hasher,
         IConfiguration config
     )
     {
@@ -29,7 +28,7 @@ public static class DbSeeder
             UpdatedAt = DateTime.UtcNow,
         };
 
-        superAdmin.PasswordHash = hasher.HashPassword(superAdmin, config["SeedAdmin:Password"]!);
+        superAdmin.PasswordHash = hasher.HashPassword(config["SeedAdmin:Password"]!);
 
         dbContext.Users.Add(superAdmin);
         await dbContext.SaveChangesAsync();
