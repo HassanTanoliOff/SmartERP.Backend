@@ -4,6 +4,7 @@ namespace Application.Interfaces;
 
 public interface IAuthService
 {
-    Task<TokenResponse?> RefreshAsync(RefreshRequest request);
+    // Services return data. HTTP status codes and ProblemDetails are handled by the API layer.
+    Task<TokenResponse> RefreshAsync(RefreshRequest request);
     Task<TokenResponse> LoginAsync(LoginRequest request);
 }

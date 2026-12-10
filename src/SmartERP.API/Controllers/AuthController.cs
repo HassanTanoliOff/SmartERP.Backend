@@ -19,25 +19,16 @@ public class AuthController : BaseController
     [HttpPost("login")]
     public async Task<ActionResult<TokenResponse>> Login([FromBody] LoginRequest request)
     {
-        try
-        {
-            var tokens = await _authService.LoginAsync(request);
-            return Ok(tokens);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Unauthorized(new { message = ex.Message });
-        }
+        var tokens = await _authService.LoginAsync(request);
+        return Ok(tokens);
     }
 
     [HttpPost("refresh")]
     public async Task<ActionResult<TokenResponse>> Refresh([FromBody] RefreshRequest request)
     {
+        // A successful action returns data. Any expected failure is handled globally
+        // by GlobalExceptionHandler, so this action does not need a try/catch block.
         var tokens = await _authService.RefreshAsync(request);
-        if (tokens is null)
-        {
-            return Unauthorized(new { message = "Invalid or expired refresh token." });
-        }
         return Ok(tokens);
     }
 }

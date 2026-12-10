@@ -1,4 +1,5 @@
 ﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Helpers;
 using Application.Interfaces;
 using Core.Entities;
@@ -14,6 +15,7 @@ public class AuthService : IAuthService
     private readonly IPasswordHasher _passwordHasher;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<RefreshRequest> _refreshValidator;
+    private readonly IUnitOfWork _unitOfWork;
 
     public AuthService(
         ITokenGenerator tokenGenerator,
@@ -21,7 +23,8 @@ public class AuthService : IAuthService
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         IValidator<LoginRequest> loginValidator,
-        IValidator<RefreshRequest> refreshValidator
+        IValidator<RefreshRequest> refreshValidator,
+        IUnitOfWork unitOfWork
     )
     {
         _tokenGenerator = tokenGenerator;
@@ -30,19 +33,14 @@ public class AuthService : IAuthService
         _passwordHasher = passwordHasher;
         _loginValidator = loginValidator;
         _refreshValidator = refreshValidator;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
         RequestNormalizer.Normalize(request);
 
-        var loginResult = await _loginValidator.ValidateAsync(request);
-        if (!loginResult.IsValid)
-        {
-            throw new ArgumentException(
-                string.Join("; ", loginResult.Errors.Select(e => e.ErrorMessage))
-            );
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_loginValidator, request);
 
         var email = request.Email;
         var password = request.Password;
@@ -50,17 +48,19 @@ public class AuthService : IAuthService
         var user = await _userRepository.GetByEmailAsync(email);
         if (user is null)
         {
-            throw new UnauthorizedAccessException("Invalid credentials.");
+            // Do not return Unauthorized() here because the Application layer must not
+            // depend on ASP.NET Core or any HTTP-specific type.
+            throw new InvalidCredentialsException();
         }
 
         if (!user.IsActive)
         {
-            throw new UnauthorizedAccessException("Account is disabled.");
+            throw new InvalidCredentialsException("Account is disabled.");
         }
 
         if (user.LockoutEndDate.HasValue && user.LockoutEndDate > DateTime.UtcNow)
         {
-            throw new UnauthorizedAccessException($"Account locked until {user.LockoutEndDate:u}.");
+            throw new InvalidCredentialsException($"Account locked until {user.LockoutEndDate:u}");
         }
 
         if (!_passwordHasher.VerifyHash(password, user.PasswordHash))
@@ -70,35 +70,29 @@ public class AuthService : IAuthService
             {
                 user.LockoutEndDate = DateTime.UtcNow.AddMinutes(15);
             }
-            await _userRepository.SaveChangesAsync();
-            throw new UnauthorizedAccessException("Invalid credentials.");
+            await _unitOfWork.SaveChangesAsync();
+            throw new InvalidCredentialsException();
         }
 
         user.FailedLoginCount = 0;
         user.LockoutEndDate = null;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.SaveChangesAsync();
-
+        await _unitOfWork.SaveChangesAsync();
         return await CreateTokensAsync(user.Id, user.Role.ToString());
     }
 
-    public async Task<TokenResponse?> RefreshAsync(RefreshRequest request)
+    public async Task<TokenResponse> RefreshAsync(RefreshRequest request)
     {
         RequestNormalizer.Normalize(request);
-
-        var refreshResult = await _refreshValidator.ValidateAsync(request);
-        if (!refreshResult.IsValid)
-        {
-            throw new ArgumentException(
-                string.Join("; ", refreshResult.Errors.Select(e => e.ErrorMessage))
-            );
-        }
+        await ValidationHelper.ValidateAndThrowAsync(_refreshValidator, request);
 
         var token = request.RefreshToken;
         var tokenHash = _tokenGenerator.HashToken(token);
         var oldToken = await _refreshTokenRepository.GetActiveByHashAsync(tokenHash);
         if (oldToken is null)
-            return null;
+            // A missing or expired refresh token is an authentication failure, not a
+            // normal null result for the controller to format itself.
+            throw new InvalidCredentialsException("Invalid or expired refresh token.");
         oldToken.RevokedAt = DateTime.UtcNow;
         var newRaw = await AddRefreshTokenAsync(oldToken.UserId);
         await _refreshTokenRepository.SaveChangesAsync();
@@ -107,7 +101,7 @@ public class AuthService : IAuthService
         {
             AccessToken = _tokenGenerator.CreateAccessToken(
                 oldToken.UserId,
-                oldToken.UserId.ToString()
+                oldToken.User.Role.ToString()
             ),
             RefreshToken = newRaw,
         };
