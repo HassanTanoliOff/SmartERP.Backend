@@ -53,21 +53,26 @@ When starting a task, note what is already built versus what is still scaffolded
   - All 20 Fluent API entity configurations (`src/Infra/EntitiesConfigurations/`).
   - EF Core migrations: `InitialCreate` (2026-11-30, all entity tables) and `AddRefreshToken` (2026-12-02, `RefreshTokens` table) in `src/Infra/Migrations/`.
   - OpenAPI + Swagger UI setup in `src/SmartERP.API/Program.cs` (enabled in Development).
-  - `BaseController`; stub controllers (`HealthCheckController`, `UserController`, `CustomerController`); **fully implemented `AuthController`** with `POST /api/v1/auth/login`, `/refresh`, `/register` (register returns 400 "not implemented yet").
+  - `BaseController`; `HealthCheckController` (checks DB connectivity through `IUnitOfWork`, 200/503); `UserController` with admin-only user creation and paginated listing; stub `CustomerController`; **fully implemented `AuthController`** with only `POST /api/v1/auth/login` and `/refresh` (no register endpoint; `RegistrationRequest` DTO + validator exist but are unused).
   - JWT Bearer authentication fully wired in `Program.cs`: `AddAuthentication`, `AddJwtBearer`, `AddAuthorization`, `UseAuthentication`, `UseAuthorization`, `UseGlobalExceptionHandler`.
-  - Application DTOs (`LoginRequest`, `RefreshRequest`, `RegistrationRequest`, `TokenResponse`), interfaces (`IUserRepository`, `IRefreshTokenRepository`, `IAuthService`, `IPasswordHasher`, `ITokenGenerator`), `AuthService` (`LoginAsync` with 5-failed-login / 15-min lockout; `RefreshAsync`), `UserRepository`, `RefreshTokenRepository`, `PasswordHasherService`, `JwtTokenGenerator`.
+  - Application DTOs (`LoginRequest`, `RefreshRequest`, `RegistrationRequest`, `TokenResponse`, user and pagination DTOs), interfaces (`IUserRepository`, `IRefreshTokenRepository`, `IAuthService`, `IUserService`, `IUnitOfWork`, `IPasswordHasher`, `ITokenGenerator`), `AuthService`, and `UserService` for validated admin user creation and listing. `PasswordHasherService` uses BCrypt.Net-Next since 2026-12-09.
+  - `ExceptionMiddleware` (`src/SmartERP.API/Middleware/ExceptionMiddleware.cs`, registered via `UseGlobalExceptionHandler()`) mapping exceptions to RFC 7807 `ProblemDetails` (400/401/404/409/500).
   - FluentValidation validators for all 3 auth DTOs (`LoginRequestValidator`, `RefreshRequestValidator`, `RegistrationRequestValidator`) wired via `AddValidatorsFromAssembly`.
   - `DbSeeder.SeedAdminAsync` runs on startup to create the SuperAdmin user.
   - `DependencyInjection.AddApplication()` registers `IAuthService` → `AuthService`; `AddAutoMapper` commented out pending profiles.
 - **Not Yet Implemented / Scaffolded**:
-  - Registration flow: `AuthController.Register` returns 400; no `RegisterAsync` in `AuthService` yet.
+  - Registration flow: no register endpoint exists (removed from `AuthController`); `RegistrationRequest` DTO + validator are unused, no `RegisterAsync` in `AuthService` yet. Admin-only user creation is now implemented in `UserController`/`UserService`; update and delete operations remain scaffolded.
   - Audit logging service: `AuditLog` entity + table exist, but no service writes to it.
   - AutoMapper profiles (`AddAutoMapper` commented out in `AddApplication()`).
   - Module implementation: all other modules are stubs only — `UserController`, `CustomerController` empty; no repositories/services/DTOs/validators/mappers/controllers for Inventory, Procurement, Sales & Finance, HR, Reports.
   - Automated test projects (zero `*.Tests.csproj`).
-  - RFC 7807 `ProblemDetails` in exception handling.
   - Pagination/sorting/filtering wired into list endpoints (helper exists, not used).
   - Placeholder `Class1.cs` files still exist in `Core`, `Appliaction`, and `Infra`.
+- **Known Issues (2026-12-09 scan; full list in `docs/ai/PROJECT_CONTEXT.md`)**:
+  - **Refresh token loses role claim — FIXED in working tree 2026-12-09, uncommitted**: `AuthService.RefreshAsync` passed `UserId.ToString()` instead of the user's role to `CreateAccessToken` → refreshed tokens failed `[Authorize(Roles = …)]` with 403. Working-tree fix uses `oldToken.User.Role.ToString()`; commit pending.
+  - **BCrypt migration risk**: passwords hashed with the old Microsoft hasher won't verify under BCrypt; existing seeded SuperAdmin must be re-hashed/reset (`DbSeeder` skips seeding if one exists).
+  - **Build warnings**: AutoMapper `16.2.0` flagged `NU1903` high-severity (package currently unused — upgrade or remove); `CS8629` at `ExceptionMiddleware.cs:75`.
+  - **Incomplete placeholders (committed `18d247f`)**: `IUserService` (bare `Task` methods, no impl/DI) and empty `UserController.CreateUser` stub.
 
 ---
 
@@ -110,6 +115,9 @@ Follow these existing patterns when adding features:
 3. **Dependency Injection**:
    - Register Application services/validators/mappings in `src/Appliaction/DependencyInjection.cs` (`AddApplication`).
    - Register DbContext and repositories in `src/Infra/DependencyInjection.cs` (`AddInfrastructure`).
+4. **Strict Layering & File Placement**:
+   - Always check `docs/PROJECT_STRUCTURE.md` before creating any file and place it in its exact designated directory (e.g., all DTOs—including `PaginationRequest`—go in `src/Appliaction/DTOs/`, validators in `src/Appliaction/Validators/`, exceptions in `src/Appliaction/Exceptions/`, repositories in `src/Infra/Repositories/`, controllers in `src/SmartERP.API/Controllers/`).
+   - **Never leak layers**: `Core` has zero dependencies; `Application` must never reference EF Core/`AppDbContext` or HTTP/ASP.NET types (`IActionResult`, `ProblemDetails`); `SmartERP.API` controllers must never contain business logic, DTO definitions, or inject `AppDbContext`/repositories directly.
 
 ---
 
@@ -138,6 +146,7 @@ dotnet ef database update --project src/Infra/Infra.csproj --startup-project src
 
 ## Reference Documentation & Key SRS Rules
 
+- **Project structure & code map**: [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) — full directory tree, files, services, and methods. Whenever you add, rename, move, or remove a **method, service, directory, or file**, update `docs/PROJECT_STRUCTURE.md` to match.
 - **Session memory (`docs/ai/`)**:
   - **At the start of a session**: Read [`docs/ai/PROJECT_CONTEXT.md`](docs/ai/PROJECT_CONTEXT.md) first (and [`docs/ai/decisions.md`](docs/ai/decisions.md) / [`docs/SRS.md`](docs/SRS.md) as needed). For IDE/CLI agent setup questions, check [`docs/ai/tooling.md`](docs/ai/tooling.md).
   - **At the end of a session**: Write/update a short summary in `docs/ai/sessions/<YYYY-MM-DD>.md` and update `docs/ai/PROJECT_CONTEXT.md` (do not build an MCP for memory).
@@ -153,12 +162,42 @@ dotnet ef database update --project src/Infra/Infra.csproj --startup-project src
 
 ## AI Working Style & Developer Preferences
 
+- **Strict concision**: Never output explanations, summaries, or conversational filler unless explicitly asked.
+- **Targeted changes only**: Modify only the exact lines or files requested. Do not refactor unrelated code, add unrequested comments, or rewrite untouched sections.
+- **Prefer targeted diffs**: Use search-and-replace or focused patches instead of full-file rewrites.
+- **Immediate tool execution**: Execute tool calls immediately without narrating what you are about to do.
 - **Keep answers short and precise**.
 - **Learning-focused & junior-friendly code**: Write straightforward, readable C# code rather than over-clever abstractions. Briefly explain *why* an approach was chosen and *what would be bad practice*.
 - **Setup/troubleshooting steps**: Go one step at a time and wait for user confirmation before moving to the next step.
 - **Secrets & privacy**: Never put secrets (connection strings, passwords, API keys, JWT secrets) in notes, markdown files, or prompts—free models may log prompts.
 - **Permission required for changes**: Never create, update, or delete any code, files, settings, packages, or perform git operations (add, commit, push) without explicit user permission. Always ask first.
 - **Change logging**: Log every change, update, and addition with location (file:line), details, and reason for the operation. All AI agents must follow this.
+
+## Agent Execution & Token Efficiency Rules
+
+### 1. Strict Conciseness & Output Control
+- Execute tool calls immediately without narrating what you are about to do.
+- Never output explanations, tutorials, walkthroughs, or post-edit summaries unless explicitly asked.
+- Keep final completion messages to 1–2 short sentences maximum.
+
+### 2. Minimal Scope & Diff Precision
+- Modify ONLY the exact lines and files explicitly requested in the prompt.
+- Never refactor, reformat, rename, or add comments to surrounding or untouched code.
+- Prefer targeted search-and-replace diffs over full-file rewrites.
+- Do not create extra helper files, documentation, or tests unless explicitly requested.
+
+### 3. Context & File-Reading Discipline
+- Read only the specific file(s) mentioned in the prompt. Do not scan or list the entire repository unless required to locate an unspecified target.
+- Do not re-read files already present in the current conversation context.
+- Keep internal reasoning brief and focused strictly on the requested edit; avoid exploring tangential edge cases.
+
+### 4. Safety & Verification
+- After code changes, run `dotnet build` and fix errors caused by your edit.
+- If the request is ambiguous, ask one short question instead of guessing.
+- Never run destructive commands (git reset --hard, dropping databases, deleting files, applying migrations) without asking first.
+- Do not edit appsettings, secrets, or .env files unless asked.
+- Follow the existing code style and layering already used in the project.
+- If something fails or you couldn't finish, say so plainly. Never claim success without a passing build.
 
 ---
 

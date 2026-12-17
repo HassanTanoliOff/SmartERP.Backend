@@ -1,27 +1,19 @@
-﻿using Application.Responses;
-using Infra.DBContext;
+﻿using Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace SmartERP.API.Controllers;
 
 [AllowAnonymous]
-public class HealthCheckController : BaseController
+public class HealthCheckController(IUnitOfWork unitOfWork) : BaseController
 {
-    private readonly AppDbContext _context;
-
-    public HealthCheckController(AppDbContext contex)
-    {
-        _context = contex;
-    }
-
     [HttpGet]
     public async Task<IActionResult> GetHealth()
     {
-        var connection = await _context.Database.CanConnectAsync();
+        var connection = await unitOfWork.CanConnectAsync();
 
         if (!connection)
-            return StatusCode(503, new { status = "UnHealthy", database = "Down" });
+            return StatusCode(503, new { status = "Unhealthy", database = "Down" });
 
         return Ok(new { status = "Healthy", database = "Up" });
     }

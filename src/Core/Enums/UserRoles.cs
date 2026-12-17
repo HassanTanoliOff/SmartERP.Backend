@@ -6,28 +6,32 @@ public enum UserRoles
 
     // Manages users, roles, settings, audit log; access to
     // all modules; can approve purchase orders.
-    Admin = 1,
+    SuperAdmin = 1,
+    Admin = 2,
 
     // Manages categories, products, warehouses, stock,
     // adjustments, transfers.
-    InventoryManager = 2,
+    InventoryManager = 3,
 
     // Manages suppliers; creates and edits purchase
     // orders; records goods receipts.
-    PurchaseOfficer = 3,
+    PurchaseOfficer = 4,
 
     // Approves or rejects purchase orders
-    PurchaseManager = 4,
+    PurchaseManager = 5,
 
     // Manages customers and sales orders; generates
     // invoices.
-    SalesOfficer = 5,
+    SalesOfficer = 6,
 
     // Records payments; views financial reports.
-    Accountant = 6,
+    Accountant = 7,
 
     // Manages departments, employees, and
     // attendance.
-    HROfficer = 7,
-    SuperAdmin = 8,
+    HrOfficer = 8,
+
+    RegularEmployee = 9,
+    Intern = 10,
+    Temp = 11,
 }

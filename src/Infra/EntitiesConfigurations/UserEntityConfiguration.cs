@@ -16,6 +16,8 @@ public class UserEntityConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
         builder.Property(x => x.PasswordHash).IsRequired().HasMaxLength(255);
         builder.Property(x => x.Role).IsRequired().HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.Phone).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.Address).HasMaxLength(500);
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
     }

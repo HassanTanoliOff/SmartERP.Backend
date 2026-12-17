@@ -4,7 +4,8 @@ using System.Collections;
 
 public static class RequestNormalizer
 {
-    public static T? Normalize<T>(T request) where T : class
+    public static T? Normalize<T>(T request)
+        where T : class
     {
         if (request is null)
             return request;
@@ -46,5 +47,10 @@ public static class RequestNormalizer
             && type != typeof(string)
             && !type.IsArray
             && !typeof(IEnumerable).IsAssignableFrom(type);
+    }
+
+    public static string Capitalize(string name)
+    {
+        return char.ToUpperInvariant(name[0]) + name[1..].ToLowerInvariant();
     }
 }

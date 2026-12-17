@@ -70,6 +70,18 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 Detail = conflict.Message,
                 Status = StatusCodes.Status409Conflict,
             },
+            DuplicateEmailException duplicate => new ProblemDetails()
+            {
+                Title = "Duplicate resource",
+                Detail = duplicate.Message,
+                Status = StatusCodes.Status409Conflict,
+            },
+            UserCreationException creation => new ProblemDetails()
+            {
+                Title = "Bad request",
+                Detail = creation.Message,
+                Status = StatusCodes.Status400BadRequest,
+            },
             _ => new ProblemDetails
             {
                 Title = "Internal server error",

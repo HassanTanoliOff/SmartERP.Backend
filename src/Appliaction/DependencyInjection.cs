@@ -16,6 +16,7 @@ public static class DependencyInjection
         // services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddValidatorsFromAssembly(assembly);
+        services.AddScoped<IUserService, UserService>();
         // services.AddAutoMapper(assembly); // when profiles exist
 
         return services;

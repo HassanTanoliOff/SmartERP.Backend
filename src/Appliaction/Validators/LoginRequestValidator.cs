@@ -11,7 +11,7 @@ public class LoginRequestValidator : AbstractValidator<LoginRequest>
             .NotEmpty()
             .WithMessage("Email is Required.")
             .EmailAddress()
-            .WithMessage("A valid email is required.");
+            .WithMessage(Constants.Messages.Validation.InvalidEmail);
         RuleFor(x => x.Password)
             .NotEmpty()
             .WithMessage("Password is required.")

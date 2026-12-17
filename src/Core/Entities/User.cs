@@ -7,6 +7,8 @@ public class User
     public int Id { get; init; }
     public string Name { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string? Address { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
     public UserRoles Role { get; set; } = UserRoles.Anonymous;
     public bool IsActive { get; set; } = true;
